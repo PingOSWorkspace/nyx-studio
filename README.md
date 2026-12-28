@@ -69,3 +69,10 @@ The generation endpoint has a lightweight per-instance request limit. Before pub
 ## Service readiness
 
 `GET /api/status` reports whether the server has an AI API key configured and which model name is selected. It never returns the key itself. The Settings screen uses this endpoint to show the connection state.
+
+
+## Natural-language iteration
+
+`POST /api/iterate` accepts the project brief, a change request, and the current website files. NYX Build returns complete revised HTML, CSS and JavaScript source files. The workspace stores the new files with the local project draft and refreshes the isolated preview.
+
+The edit endpoint limits the change request to 1,500 characters and the current source payload to 130 KB. It is intended for focused iterations, not arbitrary repository-wide code execution.
