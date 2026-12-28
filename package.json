@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run test && tsc --noEmit && vite build",
+    "test": "node --test",
     "preview": "vite preview"
   },
   "dependencies": {
