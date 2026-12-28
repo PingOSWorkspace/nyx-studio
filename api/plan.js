@@ -1,4 +1,6 @@
-const MODEL = process.env.OPENAI_MODEL || "gpt-6.3-astra";
+function getModel() {
+  return process.env.OPENAI_MODEL || "gpt-6.3-astra";
+}
 const MAX_BRIEF_LENGTH = 5000;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
@@ -111,6 +113,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    const model = getModel();
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
@@ -119,7 +122,7 @@ export default async function handler(req, res) {
       },
       signal: AbortSignal.timeout(50_000),
       body: JSON.stringify({
-        model: MODEL,
+        model,
         store: false,
         max_output_tokens: 2600,
         instructions: [
@@ -172,7 +175,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: "NYX returned an unreadable plan. Please try again." });
     }
 
-    return send(res, 200, { plan, model: MODEL });
+    return send(res, 200, { plan, model });
   } catch (error) {
     const timedOut = error?.name === "TimeoutError";
     console.error("NYX planning request error", error?.message || error);
