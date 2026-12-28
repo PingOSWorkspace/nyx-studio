@@ -86,3 +86,79 @@ test("generation endpoint validates brief length before contacting the provider"
   else process.env.OPENAI_API_KEY = previous;
   assert.equal(res.statusCode, 400);
 });
+
+test("planning endpoint returns structured output from the model provider", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.OPENAI_MODEL;
+  const previousFetch = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "test-key";
+  process.env.OPENAI_MODEL = "test-model";
+  const plan = {
+    projectTitle: "Northstar Studio",
+    oneLineSummary: "A clear website for an independent studio.",
+    positioning: "A focused creative partner.",
+    targetAudience: ["Growing teams"],
+    primaryGoals: ["Explain the offer"],
+    pages: [{ name: "Home", purpose: "Introduce the studio", keySections: ["Hero", "Work", "Contact"] }],
+    visualDirection: "Editorial and restrained.",
+    visualSystem: { palette: "Ink and ivory", typography: "Expressive sans", imagery: "Documentary", interaction: "Subtle transitions" },
+    keyFeatures: ["Contact form"],
+    contentGuidance: ["Lead with outcomes"],
+    assumptions: ["The studio serves businesses"],
+    openQuestions: ["What is the primary service?"]
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(plan) }] }] })
+  });
+  try {
+    const req = { method: "POST", headers: { "x-forwarded-for": "plan-success" }, body: { brief: "Build a website for a small independent design studio." } };
+    const res = mockResponse();
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.payload.plan, plan);
+    assert.equal(res.payload.model, "test-model");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = previousModel;
+  }
+});
+
+test("generation endpoint returns separate website source files", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.OPENAI_MODEL;
+  const previousFetch = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "test-key";
+  process.env.OPENAI_MODEL = "test-model";
+  const site = {
+    title: "Northstar Studio",
+    summary: "A considered studio website.",
+    html: "<main><h1>Northstar Studio</h1></main>",
+    css: "body { background: #111; color: white; }",
+    javascript: "document.documentElement.dataset.ready = 'true';",
+    designNotes: ["Responsive editorial layout"]
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(site) }] }] })
+  });
+  try {
+    const req = { method: "POST", headers: { "x-forwarded-for": "generate-success" }, body: { brief: "Build a premium website for an independent design studio." } };
+    const res = mockResponse();
+    await generateHandler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.payload.site, site);
+    assert.equal(res.payload.model, "test-model");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = previousModel;
+  }
+});
