@@ -46,3 +46,21 @@ The route validates input, limits brief size, applies a lightweight per-instance
 - AI planning works only after the server environment is configured.
 - Website code generation, sandbox execution, database-backed accounts, durable project storage, visual editing and publishing are not implemented yet.
 - Never expose provider keys in client-side code or commit real secrets to this repository.
+
+
+## Website generation
+
+`POST /api/generate` accepts a brief and an optional structured plan:
+
+```json
+{
+  "brief": "A premium website for an independent design studio.",
+  "plan": {}
+}
+```
+
+It returns three separate source files: `html` (body markup), `css`, and `javascript`, plus design notes. The workspace can preview the generated page in an isolated iframe, edit the source files, and export `index.html`, `styles.css`, and `script.js`.
+
+The preview iframe runs without same-origin access and has a restrictive Content Security Policy. It blocks network connections, forms, nested frames and external scripts. This is a constrained browser preview, not a cloud build sandbox or production security certification.
+
+The generation endpoint has a lightweight per-instance request limit. Before public launch, replace it with a distributed rate limiter, add authenticated ownership and quotas, and move project files from local storage to durable object/database storage.
