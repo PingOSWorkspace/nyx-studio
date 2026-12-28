@@ -26,7 +26,8 @@ const starterProjects: Project[] = [];
 
 function buildPreviewDocument(site: WebsiteCode) {
   const safeMarkup = site.html
-    .replace(new RegExp("<script\\b[^>]*>[\\s\\S]*?<\\/script>", "gi"), "")
+    .replace(new RegExp("<script\\b[^>]*>", "gi"), "")
+    .replace(new RegExp("<\\/script\\s*>", "gi"), "")
     .replace(new RegExp("<(iframe|object|embed|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>", "gi"), "")
     .replace(new RegExp("<(iframe|object|embed|form)\\b[^>]*\\/?\\s*>", "gi"), "")
     .replace(new RegExp("\\son[a-z]+\\s*=\\s*(\\x22[^\\x22]*\\x22|\\x27[^\\x27]*\\x27|[^\\s>]+)", "gi"), "")
