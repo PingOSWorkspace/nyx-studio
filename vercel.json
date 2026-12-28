@@ -8,6 +8,9 @@
     },
     "api/generate.js": {
       "maxDuration": 120
+    },
+    "api/iterate.js": {
+      "maxDuration": 120
     }
   }
 }
