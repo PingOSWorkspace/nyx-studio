@@ -29,8 +29,8 @@ function buildPreviewDocument(site: WebsiteCode) {
     .replace(new RegExp("<script\\b[^>]*>[\\s\\S]*?<\\/script>", "gi"), "")
     .replace(new RegExp("<(iframe|object|embed|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>", "gi"), "")
     .replace(new RegExp("<(iframe|object|embed|form)\\b[^>]*\\/?\\s*>", "gi"), "")
-    .replace(new RegExp("\\son[a-z]+\\s*=\\s*(\\"[^\\"]*\\"|'[^']*'|[^\\s>]+)", "gi"), "")
-    .replace(new RegExp("(href|src)\\s*=\\s*([\\"'])\\s*javascript:[\\s\\S]*?\\2", "gi"), '$1="#"');
+    .replace(new RegExp("\\son[a-z]+\\s*=\\s*(\\x22[^\\x22]*\\x22|\\x27[^\\x27]*\\x27|[^\\s>]+)", "gi"), "")
+    .replace(new RegExp("(href|src)\\s*=\\s*([\\x22\\x27])\\s*javascript:[\\s\\S]*?\\2", "gi"), '$1="#"');
   const safeCss = site.css.split("</style").join("<\\/style");
   const safeJs = site.javascript.split("</script").join("<\\/script");
   const title = site.title.replace(/[<>&"]/g, "");
