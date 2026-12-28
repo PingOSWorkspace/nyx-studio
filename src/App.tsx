@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, AudioLines, ChevronDown, ChevronRight,
+  ArrowRight, ArrowUpRight, AudioLines, ChevronDown, ChevronRight,
   CircleHelp, Command, Compass, FolderKanban, Globe2, LayoutTemplate, Menu,
-  MessageSquare, MoreHorizontal, Plus, Search, Settings2, Sparkles, WandSparkles,
-  X, Zap
+  MoreHorizontal, Plus, Settings2, Sparkles, WandSparkles, X, Zap
 } from "lucide-react";
 
 type Project = { id: string; name: string; brief: string; updated: string; status: "Draft" | "Planning" };
