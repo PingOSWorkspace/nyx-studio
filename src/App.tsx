@@ -6,6 +6,20 @@ import {
 } from "lucide-react";
 
 type Project = { id: string; name: string; brief: string; updated: string; status: "Draft" | "Planning" };
+type WebsitePlan = {
+  projectTitle: string;
+  oneLineSummary: string;
+  positioning: string;
+  targetAudience: string[];
+  primaryGoals: string[];
+  pages: { name: string; purpose: string; keySections: string[] }[];
+  visualDirection: string;
+  visualSystem: { palette: string; typography: string; imagery: string; interaction: string };
+  keyFeatures: string[];
+  contentGuidance: string[];
+  assumptions: string[];
+  openQuestions: string[];
+};
 
 const starterProjects: Project[] = [];
 
@@ -27,6 +41,10 @@ function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [notice, setNotice] = useState("");
   const [selectedExample, setSelectedExample] = useState<number | null>(null);
+  const [plan, setPlan] = useState<WebsitePlan | null>(null);
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [planError, setPlanError] = useState("");
+  const [planModel, setPlanModel] = useState("");
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -56,6 +74,31 @@ function App() {
     setPrompt(clean);
     setShowWorkspace(true);
     setNotice("");
+  }
+
+  async function planWithNyx() {
+    if (prompt.trim().length < 12) {
+      setPlanError("Add a little more detail to your brief first.");
+      return;
+    }
+    setIsPlanning(true);
+    setPlanError("");
+    setPlan(null);
+    try {
+      const response = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: prompt.trim() })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "NYX could not plan this project.");
+      setPlan(data.plan as WebsitePlan);
+      setPlanModel(typeof data.model === "string" ? data.model : "");
+    } catch (error) {
+      setPlanError(error instanceof Error ? error.message : "NYX is temporarily unavailable.");
+    } finally {
+      setIsPlanning(false);
+    }
   }
 
   function openProject(project: Project) {
@@ -169,9 +212,10 @@ function App() {
             <div className="workspace-title"><div><span className="eyebrow">YOUR NEXT BUILD</span><h1>{projectName || prompt.split(/[.!?]/)[0] || "Untitled project"}</h1><p>Your brief is saved in this browser. This is the starting point for your build.</p></div><button className="secondary-button" onClick={() => { setShowWorkspace(false); setActiveView("home"); }}>Edit brief</button></div>
             <div className="workspace-grid">
               <div className="brief-panel"><div className="panel-heading"><span><Sparkles size={16} /> PROJECT BRIEF</span><span className="draft-tag">SAVED LOCALLY</span></div><div className="brief-body"><label>WHAT YOU WANT TO BUILD</label><p>{prompt}</p><label>PROJECT NAME</label><input value={projectName} onChange={e => setProjectName(e.target.value)} placeholder="Give your project a name" /><button className="save-button" onClick={() => { const updated = projects.map(p => p.brief === prompt ? {...p, name: projectName || p.name, updated: new Date().toISOString()} : p); saveProjects(updated); setNotice("Project details saved."); }}>Save changes</button></div></div>
-              <div className="next-panel"><div className="panel-heading"><span><WandSparkles size={16} /> BUILD PIPELINE</span><span className="pipeline-state">FOUNDATION</span></div><div className="pipeline-list"><div className="pipeline-step current"><span className="step-number">01</span><div><strong>Understand the brief</strong><small>Project idea captured</small></div><span className="step-state">READY</span></div><div className="pipeline-step"><span className="step-number">02</span><div><strong>Plan the experience</strong><small>Site map, content and direction</small></div><span className="step-state pending">NEXT</span></div><div className="pipeline-step"><span className="step-number">03</span><div><strong>Generate the website</strong><small>Design and production code</small></div><span className="step-state pending">PENDING</span></div><div className="pipeline-step"><span className="step-number">04</span><div><strong>Preview and refine</strong><small>Responsive testing and iteration</small></div><span className="step-state pending">PENDING</span></div></div><div className="pipeline-foot"><div className="lock-icon"> <Globe2 size={15} /> </div><p>AI generation, live preview and publishing are not connected yet. This workspace currently saves your project brief locally.</p></div></div>
+              <div className="next-panel"><div className="panel-heading"><span><WandSparkles size={16} /> BUILD PIPELINE</span><span className="pipeline-state">FOUNDATION</span></div><div className="pipeline-list"><div className="pipeline-step current"><span className="step-number">01</span><div><strong>Understand the brief</strong><small>Project idea captured</small></div><span className="step-state">READY</span></div><div className={`pipeline-step ${plan ? "current" : ""}`}><span className="step-number">02</span><div><strong>Plan the experience</strong><small>{plan ? "NYX plan generated" : "Site map, content and direction"}</small></div><span className={`step-state ${plan ? "" : "pending"}`}>{plan ? "READY" : "NEXT"}</span></div><div className="pipeline-step"><span className="step-number">03</span><div><strong>Generate the website</strong><small>Design and production code</small></div><span className="step-state pending">PENDING</span></div><div className="pipeline-step"><span className="step-number">04</span><div><strong>Preview and refine</strong><small>Responsive testing and iteration</small></div><span className="step-state pending">PENDING</span></div></div><div className="pipeline-action"><button className="create-button" onClick={planWithNyx} disabled={isPlanning || prompt.trim().length < 12}>{isPlanning ? <><span className="button-spinner" /> NYX is thinking</> : <><Sparkles size={15} /> {plan ? "Regenerate plan" : "Plan with NYX"} <ArrowRight size={15} /></>}</button><span>Uses your connected server-side model.</span></div>{planError && <p className="plan-error" role="alert">{planError}</p>}<div className="pipeline-foot"><div className="lock-icon"> <Globe2 size={15} /> </div><p>Website code generation, live preview and publishing are still under development. Your project brief is stored in this browser.</p></div></div>
             </div>
-            <div className="workspace-callout"><Sparkles size={18} /><div><strong>The foundation is in place.</strong><p>Next, NYX will turn this brief into a structured plan, then a real, editable website.</p></div></div>
+            {plan && <section className="generated-plan"><div className="plan-header"><div><span className="eyebrow">NYX PROJECT INTELLIGENCE</span><h2>{plan.projectTitle}</h2><p>{plan.oneLineSummary}</p></div><span className="plan-ready">PLAN READY</span></div><div className="plan-overview"><div><label>POSITIONING</label><p>{plan.positioning}</p></div><div><label>VISUAL DIRECTION</label><p>{plan.visualDirection}</p></div></div><div className="plan-columns"><div className="plan-block"><h3>Who it's for</h3><ul>{plan.targetAudience.map((item, i) => <li key={i}>{item}</li>)}</ul><h3>What it needs to achieve</h3><ul>{plan.primaryGoals.map((item, i) => <li key={i}>{item}</li>)}</ul></div><div className="plan-block"><h3>Core features</h3><ul>{plan.keyFeatures.map((item, i) => <li key={i}>{item}</li>)}</ul><h3>Content direction</h3><ul>{plan.contentGuidance.map((item, i) => <li key={i}>{item}</li>)}</ul></div></div><div className="plan-pages"><div className="plan-section-title"><h3>Site architecture</h3><span>{plan.pages.length} PAGES</span></div>{plan.pages.map((page, i) => <article className="plan-page" key={page.name}><span className="plan-page-number">{String(i + 1).padStart(2, "0")}</span><div><strong>{page.name}</strong><p>{page.purpose}</p><div className="page-tags">{page.keySections.map((section, j) => <span key={j}>{section}</span>)}</div></div></article>)}</div><div className="plan-visual-system"><h3>Visual system</h3><div><section><label>PALETTE</label><p>{plan.visualSystem.palette}</p></section><section><label>TYPOGRAPHY</label><p>{plan.visualSystem.typography}</p></section><section><label>IMAGERY</label><p>{plan.visualSystem.imagery}</p></section><section><label>INTERACTION</label><p>{plan.visualSystem.interaction}</p></section></div></div>{(plan.assumptions.length > 0 || plan.openQuestions.length > 0) && <div className="plan-columns plan-notes"><div className="plan-block"><h3>Assumptions</h3><ul>{plan.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div><div className="plan-block"><h3>Questions to resolve</h3><ul>{plan.openQuestions.map((item, i) => <li key={i}>{item}</li>)}</ul></div></div>}<div className="plan-footnote">Generated by NYX{planModel ? ` · ${planModel}` : ""}. Review the assumptions before moving into production.</div></section>}
+            <div className="workspace-callout"><Sparkles size={18} /><div><strong>{plan ? "Your first NYX plan is ready." : "The foundation is in place."}</strong><p>{plan ? "Review the site map and creative direction. Website generation is the next build milestone." : "NYX can now plan the project when a model connection is configured. Website generation and visual editing are the next milestones."}</p></div></div>
           </section>
         )}
 
