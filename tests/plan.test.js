@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import handler from "../api/plan.js";
 import generateHandler from "../api/generate.js";
 import statusHandler from "../api/status.js";
+import iterateHandler from "../api/iterate.js";
 
 function mockResponse() {
   return {
@@ -177,6 +178,69 @@ test("status endpoint exposes readiness without exposing secrets", async () => {
     assert.deepEqual(res.payload, { aiConfigured: true, model: "test-model" });
     assert.equal(JSON.stringify(res.payload).includes("never-return-this-secret"), false);
   } finally {
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = previousModel;
+  }
+});
+
+test("iteration endpoint validates the requested change before contacting the provider", async () => {
+  const previous = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "test-key-not-used";
+  const req = {
+    method: "POST",
+    headers: { "x-forwarded-for": "iterate-invalid" },
+    body: {
+      brief: "Build a premium website for a design studio.",
+      changeRequest: " ",
+      site: { html: "<main></main>", css: "", javascript: "" }
+    }
+  };
+  const res = mockResponse();
+  await iterateHandler(req, res);
+  if (previous === undefined) delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY = previous;
+  assert.equal(res.statusCode, 400);
+  assert.match(res.payload.error, /Describe the change/);
+});
+
+test("iteration endpoint returns the revised website source", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.OPENAI_MODEL;
+  const previousFetch = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "test-key";
+  process.env.OPENAI_MODEL = "test-model";
+  const site = {
+    title: "Northstar Studio",
+    summary: "Updated studio site.",
+    html: "<main><h1>Northstar Studio</h1><section><h2>Our approach</h2></section></main>",
+    css: "body { background: #111; color: white; }",
+    javascript: "",
+    designNotes: ["Added an approach section"]
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(site) }] }] })
+  });
+  try {
+    const req = {
+      method: "POST",
+      headers: { "x-forwarded-for": "iterate-success" },
+      body: {
+        brief: "Build a premium website for a design studio.",
+        changeRequest: "Add a section explaining our approach.",
+        site: { title: "Northstar Studio", html: "<main></main>", css: "", javascript: "" }
+      }
+    };
+    const res = mockResponse();
+    await iterateHandler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.payload.site, site);
+    assert.equal(res.payload.model, "test-model");
+  } finally {
+    globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousKey;
     if (previousModel === undefined) delete process.env.OPENAI_MODEL;
