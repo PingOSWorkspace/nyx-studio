@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, AudioLines, ChevronDown, ChevronRight,
+  ArrowRight, ArrowUpRight, AudioLines, ChevronDown, ChevronRight, Download,
   CircleHelp, Command, Compass, FolderKanban, Globe2, LayoutTemplate, Menu,
   MoreHorizontal, Plus, Settings2, Sparkles, WandSparkles, X, Zap
 } from "lucide-react";
 
-type Project = { id: string; name: string; brief: string; updated: string; status: "Draft" | "Planning" | "Planned"; plan?: WebsitePlan };
+type WebsiteCode = { title: string; summary: string; html: string; css: string; javascript: string; designNotes: string[] };
+type Project = { id: string; name: string; brief: string; updated: string; status: "Draft" | "Planning" | "Planned" | "Built"; plan?: WebsitePlan; code?: WebsiteCode };
 type WebsitePlan = {
   projectTitle: string;
   oneLineSummary: string;
@@ -22,6 +23,31 @@ type WebsitePlan = {
 };
 
 const starterProjects: Project[] = [];
+
+function buildPreviewDocument(site: WebsiteCode) {
+  const safeMarkup = site.html
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, "")
+    .replace(/<(iframe|object|embed|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, "")
+    .replace(/<(iframe|object|embed|form)\\b[^>]*\\/?\\s*>/gi, "")
+    .replace(/\\son[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, "")
+    .replace(/(href|src)\\s*=\\s*(["'])\\s*javascript:[\\s\\S]*?\\2/gi, '$1="#"');
+  const safeCss = site.css.replace(/@import\\s+[^;]+;/gi, "").replace(/<\\/style/gi, "<\\\\/style");
+  const safeJs = site.javascript.replace(/<\\/script/gi, "<\\\\/script");
+  const title = site.title.replace(/[<>&"]/g, "");
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https:; media-src data: https:; style-src \'unsafe-inline\'; font-src data: https:; script-src \'unsafe-inline\'; connect-src \'none\'; form-action \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'"><title>' + title + '</title><style>' + safeCss + '</style></head><body>' + safeMarkup + '<script>' + safeJs + '</script></body></html>';
+}
+
+function downloadTextFile(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
 
 const examples = [
   { title: "A studio for the next generation", type: "Creative portfolio", prompt: "A bold, editorial portfolio for an independent creative studio. Dark background, oversized typography, considered motion and a striking project gallery." },
@@ -46,6 +72,11 @@ function App() {
   const [isPlanning, setIsPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
   const [planModel, setPlanModel] = useState("");
+  const [code, setCode] = useState<WebsiteCode | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState("");
+  const [generationModel, setGenerationModel] = useState("");
+  const [codeView, setCodeView] = useState<"preview" | "html" | "css" | "javascript">("preview");
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -75,6 +106,8 @@ function App() {
     setProjectName(name);
     setPlan(null);
     setPlanError("");
+    setCode(null);
+    setGenerationError("");
     saveProjects([project, ...projects]);
     setPrompt(clean);
     setShowWorkspace(true);
@@ -99,6 +132,8 @@ function App() {
       if (!response.ok) throw new Error(data.error || "NYX could not plan this project.");
       const nextPlan = data.plan as WebsitePlan;
       setPlan(nextPlan);
+      setCode(null);
+      setGenerationError("");
       setPlanModel(typeof data.model === "string" ? data.model : "");
       if (activeProjectId) {
         saveProjects(projects.map(project => project.id === activeProjectId
@@ -113,11 +148,66 @@ function App() {
     }
   }
 
+  async function generateWebsite() {
+    if (prompt.trim().length < 12) {
+      setGenerationError("Add more detail to the project brief first.");
+      return;
+    }
+    setIsGenerating(true);
+    setGenerationError("");
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: prompt.trim(), plan })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "NYX could not generate this website.");
+      const nextCode = data.site as WebsiteCode;
+      setCode(nextCode);
+      setGenerationModel(typeof data.model === "string" ? data.model : "");
+      setCodeView("preview");
+      if (activeProjectId) {
+        saveProjects(projects.map(project => project.id === activeProjectId
+          ? { ...project, name: projectName.trim() || nextCode.title, code: nextCode, status: "Built", updated: new Date().toISOString() }
+          : project
+        ));
+      }
+    } catch (error) {
+      setGenerationError(error instanceof Error ? error.message : "NYX Build is temporarily unavailable.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  function updateGeneratedFile(field: "html" | "css" | "javascript", value: string) {
+    if (!code) return;
+    const nextCode = { ...code, [field]: value };
+    setCode(nextCode);
+    if (activeProjectId) {
+      saveProjects(projects.map(project => project.id === activeProjectId
+        ? { ...project, code: nextCode, updated: new Date().toISOString() }
+        : project
+      ));
+    }
+  }
+
+  function exportWebsite() {
+    if (!code) return;
+    const title = code.title.replace(/[<>&"]/g, "");
+    const index = '<!doctype html>\\n<html lang="en">\\n<head>\\n<meta charset="utf-8">\\n<meta name="viewport" content="width=device-width, initial-scale=1">\\n<title>' + title + '</title>\\n<link rel="stylesheet" href="styles.css">\\n</head>\\n<body>\\n' + code.html + '\\n<script src="script.js"></script>\\n</body>\\n</html>';
+    downloadTextFile("index.html", index);
+    downloadTextFile("styles.css", code.css);
+    downloadTextFile("script.js", code.javascript);
+  }
+
   function openProject(project: Project) {
     setActiveProjectId(project.id);
     setProjectName(project.name);
     setPrompt(project.brief);
     setPlan(project.plan || null);
+    setCode(project.code || null);
+    setGenerationError("");
     setPlanError("");
     setShowWorkspace(true);
     setActiveView("home");
@@ -230,7 +320,10 @@ function App() {
               <div className="next-panel"><div className="panel-heading"><span><WandSparkles size={16} /> BUILD PIPELINE</span><span className="pipeline-state">FOUNDATION</span></div><div className="pipeline-list"><div className="pipeline-step current"><span className="step-number">01</span><div><strong>Understand the brief</strong><small>Project idea captured</small></div><span className="step-state">READY</span></div><div className={`pipeline-step ${plan ? "current" : ""}`}><span className="step-number">02</span><div><strong>Plan the experience</strong><small>{plan ? "NYX plan generated" : "Site map, content and direction"}</small></div><span className={`step-state ${plan ? "" : "pending"}`}>{plan ? "READY" : "NEXT"}</span></div><div className="pipeline-step"><span className="step-number">03</span><div><strong>Generate the website</strong><small>Design and production code</small></div><span className="step-state pending">PENDING</span></div><div className="pipeline-step"><span className="step-number">04</span><div><strong>Preview and refine</strong><small>Responsive testing and iteration</small></div><span className="step-state pending">PENDING</span></div></div><div className="pipeline-action"><button className="create-button" onClick={planWithNyx} disabled={isPlanning || prompt.trim().length < 12}>{isPlanning ? <><span className="button-spinner" /> NYX is thinking</> : <><Sparkles size={15} /> {plan ? "Regenerate plan" : "Plan with NYX"} <ArrowRight size={15} /></>}</button><span>Uses your connected server-side model.</span></div>{planError && <p className="plan-error" role="alert">{planError}</p>}<div className="pipeline-foot"><div className="lock-icon"> <Globe2 size={15} /> </div><p>Website code generation, live preview and publishing are still under development. Your project brief is stored in this browser.</p></div></div>
             </div>
             {plan && <section className="generated-plan"><div className="plan-header"><div><span className="eyebrow">NYX PROJECT INTELLIGENCE</span><h2>{plan.projectTitle}</h2><p>{plan.oneLineSummary}</p></div><span className="plan-ready">PLAN READY</span></div><div className="plan-overview"><div><label>POSITIONING</label><p>{plan.positioning}</p></div><div><label>VISUAL DIRECTION</label><p>{plan.visualDirection}</p></div></div><div className="plan-columns"><div className="plan-block"><h3>Who it's for</h3><ul>{plan.targetAudience.map((item, i) => <li key={i}>{item}</li>)}</ul><h3>What it needs to achieve</h3><ul>{plan.primaryGoals.map((item, i) => <li key={i}>{item}</li>)}</ul></div><div className="plan-block"><h3>Core features</h3><ul>{plan.keyFeatures.map((item, i) => <li key={i}>{item}</li>)}</ul><h3>Content direction</h3><ul>{plan.contentGuidance.map((item, i) => <li key={i}>{item}</li>)}</ul></div></div><div className="plan-pages"><div className="plan-section-title"><h3>Site architecture</h3><span>{plan.pages.length} PAGES</span></div>{plan.pages.map((page, i) => <article className="plan-page" key={page.name}><span className="plan-page-number">{String(i + 1).padStart(2, "0")}</span><div><strong>{page.name}</strong><p>{page.purpose}</p><div className="page-tags">{page.keySections.map((section, j) => <span key={j}>{section}</span>)}</div></div></article>)}</div><div className="plan-visual-system"><h3>Visual system</h3><div><section><label>PALETTE</label><p>{plan.visualSystem.palette}</p></section><section><label>TYPOGRAPHY</label><p>{plan.visualSystem.typography}</p></section><section><label>IMAGERY</label><p>{plan.visualSystem.imagery}</p></section><section><label>INTERACTION</label><p>{plan.visualSystem.interaction}</p></section></div></div>{(plan.assumptions.length > 0 || plan.openQuestions.length > 0) && <div className="plan-columns plan-notes"><div className="plan-block"><h3>Assumptions</h3><ul>{plan.assumptions.map((item, i) => <li key={i}>{item}</li>)}</ul></div><div className="plan-block"><h3>Questions to resolve</h3><ul>{plan.openQuestions.map((item, i) => <li key={i}>{item}</li>)}</ul></div></div>}<div className="plan-footnote">Generated by NYX{planModel ? ` · ${planModel}` : ""}. Review the assumptions before moving into production.</div></section>}
-            <div className="workspace-callout"><Sparkles size={18} /><div><strong>{plan ? "Your first NYX plan is ready." : "The foundation is in place."}</strong><p>{plan ? "Review the site map and creative direction. Website generation is the next build milestone." : "NYX can now plan the project when a model connection is configured. Website generation and visual editing are the next milestones."}</p></div></div>
+            {plan && <div className="pipeline-action generation-action"><button className="create-button" onClick={generateWebsite} disabled={isGenerating}>{isGenerating ? "NYX is building..." : code ? "Regenerate website" : "Generate website"} <ArrowRight size={15} /></button><span>Creates editable HTML, CSS and JavaScript files.</span></div>}
+            {generationError && <p className="plan-error" role="alert">{generationError}</p>}
+            {code && <section className="generated-site-panel"><div className="generated-site-heading"><div><span className="eyebrow">NYX BUILD OUTPUT</span><h2>{code.title}</h2><p>{code.summary}</p></div><button className="export-button" onClick={exportWebsite}><Download size={14} /> Export source</button></div><div className="code-toolbar"><div className="code-tabs"><button className={codeView === "preview" ? "selected" : ""} onClick={() => setCodeView("preview")}>Preview</button><button className={codeView === "html" ? "selected" : ""} onClick={() => setCodeView("html")}>HTML</button><button className={codeView === "css" ? "selected" : ""} onClick={() => setCodeView("css")}>CSS</button><button className={codeView === "javascript" ? "selected" : ""} onClick={() => setCodeView("javascript")}>JS</button></div><span className="preview-isolated">ISOLATED PREVIEW</span></div>{codeView === "preview" ? <iframe className="website-preview" title="Generated website preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={buildPreviewDocument(code)} /> : <textarea className="generated-code-editor" spellCheck={false} value={code[codeView]} onChange={event => updateGeneratedFile(codeView, event.target.value)} />}{code.designNotes.length > 0 && <div className="design-notes"><strong>NYX build notes</strong>{code.designNotes.map((note, i) => <span key={i}>{note}</span>)}</div>}<div className="generated-site-footer">Generated by NYX{generationModel ? " · " + generationModel : ""} · Edit the source or export the three files to continue.</div></section>}
+            <div className="workspace-callout"><Sparkles size={18} /><div><strong>{code ? "Your first website has been generated." : plan ? "Your first NYX plan is ready." : "The foundation is in place."}</strong><p>{code ? "Inspect the isolated preview, edit the source files and export your website." : plan ? "Review the site map and creative direction, then generate your first website." : "NYX can plan this project when a model connection is configured. Website generation and visual editing are the next milestones."}</p></div></div>
           </section>
         )}
 
