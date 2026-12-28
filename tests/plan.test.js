@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import handler from "../api/plan.js";
 import generateHandler from "../api/generate.js";
+import statusHandler from "../api/status.js";
 
 function mockResponse() {
   return {
@@ -156,6 +157,26 @@ test("generation endpoint returns separate website source files", async () => {
     assert.equal(res.payload.model, "test-model");
   } finally {
     globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = previousModel;
+  }
+});
+
+test("status endpoint exposes readiness without exposing secrets", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.OPENAI_MODEL;
+  process.env.OPENAI_API_KEY = "never-return-this-secret";
+  process.env.OPENAI_MODEL = "test-model";
+  try {
+    const req = { method: "GET", headers: {} };
+    const res = mockResponse();
+    await statusHandler(req, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.payload, { aiConfigured: true, model: "test-model" });
+    assert.equal(JSON.stringify(res.payload).includes("never-return-this-secret"), false);
+  } finally {
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousKey;
     if (previousModel === undefined) delete process.env.OPENAI_MODEL;
