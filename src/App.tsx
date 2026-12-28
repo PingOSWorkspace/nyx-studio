@@ -26,13 +26,13 @@ const starterProjects: Project[] = [];
 
 function buildPreviewDocument(site: WebsiteCode) {
   const safeMarkup = site.html
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, "")
-    .replace(/<(iframe|object|embed|form)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, "")
-    .replace(/<(iframe|object|embed|form)\\b[^>]*\\/?\\s*>/gi, "")
-    .replace(/\\son[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, "")
-    .replace(/(href|src)\\s*=\\s*(["'])\\s*javascript:[\\s\\S]*?\\2/gi, '$1="#"');
-  const safeCss = site.css.replace(/@import\\s+[^;]+;/gi, "").replace(/<\\/style/gi, "<\\\\/style");
-  const safeJs = site.javascript.replace(/<\\/script/gi, "<\\\\/script");
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|form)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(iframe|object|embed|form)\b[^>]*\/?\s*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '$1="#"');
+  const safeCss = site.css.replace(/@import\s+[^;]+;/gi, "").replace(/<\/style/gi, "<\\/style");
+  const safeJs = site.javascript.replace(/<\/script/gi, "<\\/script");
   const title = site.title.replace(/[<>&"]/g, "");
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https:; media-src data: https:; style-src \'unsafe-inline\'; font-src data: https:; script-src \'unsafe-inline\'; connect-src \'none\'; form-action \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'"><title>' + title + '</title><style>' + safeCss + '</style></head><body>' + safeMarkup + '<script>' + safeJs + '</script></body></html>';
 }
