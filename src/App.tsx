@@ -137,7 +137,7 @@ function App() {
       setPlanModel(typeof data.model === "string" ? data.model : "");
       if (activeProjectId) {
         saveProjects(projects.map(project => project.id === activeProjectId
-          ? { ...project, name: projectName.trim() || nextPlan.projectTitle, plan: nextPlan, status: "Planned", updated: new Date().toISOString() }
+          ? { ...project, name: projectName.trim() || nextPlan.projectTitle, plan: nextPlan, code: undefined, status: "Planned", updated: new Date().toISOString() }
           : project
         ));
       }
