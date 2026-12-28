@@ -10,7 +10,7 @@ An independent website creation studio powered by the NYX intelligence system.
 
 ## Local setup
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 22 or newer.
 2. Install dependencies with `npm install`.
 3. Copy `.env.example` to `.env` and add your API key.
 4. Run the Vercel development server with `npx vercel dev`.
