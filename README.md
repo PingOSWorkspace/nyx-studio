@@ -64,3 +64,8 @@ It returns three separate source files: `html` (body markup), `css`, and `javasc
 The preview iframe runs without same-origin access and has a restrictive Content Security Policy. It blocks network connections, forms, nested frames and external scripts. This is a constrained browser preview, not a cloud build sandbox or production security certification.
 
 The generation endpoint has a lightweight per-instance request limit. Before public launch, replace it with a distributed rate limiter, add authenticated ownership and quotas, and move project files from local storage to durable object/database storage.
+
+
+## Service readiness
+
+`GET /api/status` reports whether the server has an AI API key configured and which model name is selected. It never returns the key itself. The Settings screen uses this endpoint to show the connection state.
