@@ -1,4 +1,6 @@
-const MODEL = process.env.OPENAI_MODEL || "gpt-6.3-astra";
+function getModel() {
+  return process.env.OPENAI_MODEL || "gpt-6.3-astra";
+}
 const MAX_BRIEF_LENGTH = 5000;
 const MAX_PLAN_LENGTH = 30_000;
 const WINDOW_MS = 60_000;
@@ -75,6 +77,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    const model = getModel();
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
@@ -83,7 +86,7 @@ export default async function handler(req, res) {
       },
       signal: AbortSignal.timeout(90_000),
       body: JSON.stringify({
-        model: MODEL,
+        model,
         store: false,
         max_output_tokens: 9500,
         instructions: [
@@ -152,7 +155,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: "The generated website did not pass output validation. Try again with a more focused brief." });
     }
 
-    return send(res, 200, { site, model: MODEL });
+    return send(res, 200, { site, model });
   } catch (error) {
     const timedOut = error?.name === "TimeoutError";
     console.error("NYX generation request error", error?.message || error);
