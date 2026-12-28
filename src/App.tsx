@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, AudioLines, ChevronDown, ChevronRight, Download,
   CircleHelp, Command, Compass, FolderKanban, Globe2, LayoutTemplate, Menu,
@@ -78,6 +78,27 @@ function App() {
   const [generationError, setGenerationError] = useState("");
   const [generationModel, setGenerationModel] = useState("");
   const [codeView, setCodeView] = useState<"preview" | "html" | "css" | "javascript">("preview");
+  const [aiStatus, setAiStatus] = useState<"checking" | "connected" | "not-configured" | "unavailable">("checking");
+  const [aiModel, setAiModel] = useState("");
+
+  useEffect(() => {
+    if (activeView !== "settings") return;
+    let cancelled = false;
+    fetch("/api/status")
+      .then(response => {
+        if (!response.ok) throw new Error("Status unavailable");
+        return response.json();
+      })
+      .then(data => {
+        if (cancelled) return;
+        setAiStatus(data.aiConfigured ? "connected" : "not-configured");
+        setAiModel(typeof data.model === "string" ? data.model : "");
+      })
+      .catch(() => {
+        if (!cancelled) setAiStatus("unavailable");
+      });
+    return () => { cancelled = true; };
+  }, [activeView]);
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -333,7 +354,7 @@ function App() {
         )}
 
         {activeView === "settings" && (
-          <section className="simple-page"><div className="page-intro"><span className="eyebrow">YOUR SPACE</span><h1>Settings</h1><p>Workspace preferences and account controls.</p></div><div className="settings-card"><div><strong>Personal workspace</strong><p>Your independent NYX Studio workspace.</p></div><span className="draft-tag">PERSONAL</span></div><div className="settings-card"><div><strong>Project storage</strong><p>Drafts are currently stored in this browser only.</p></div><span className="setting-value">Local storage</span></div><div className="settings-card"><div><strong>AI connections</strong><p>Model providers and generation services are not connected yet.</p></div><span className="setting-value pending-setting">Not connected</span></div><div className="settings-card"><div><strong>Publishing</strong><p>Hosting and custom domain connections will be configured here.</p></div><span className="setting-value pending-setting">Coming later</span></div></section>
+          <section className="simple-page"><div className="page-intro"><span className="eyebrow">YOUR SPACE</span><h1>Settings</h1><p>Workspace preferences and account controls.</p></div><div className="settings-card"><div><strong>Personal workspace</strong><p>Your independent NYX Studio workspace.</p></div><span className="draft-tag">PERSONAL</span></div><div className="settings-card"><div><strong>Project storage</strong><p>Drafts are currently stored in this browser only.</p></div><span className="setting-value">Local storage</span></div><div className="settings-card"><div><strong>NYX model connection</strong><p>{aiStatus === "connected" ? "Server-side model connection is configured." : aiStatus === "not-configured" ? "Add OPENAI_API_KEY to your hosting environment to enable planning and generation." : aiStatus === "checking" ? "Checking server configuration." : "Could not check the server configuration. Deploy the API routes to enable this check."}</p>{aiModel && <small className="model-name">{aiModel}</small>}</div><span className={aiStatus === "connected" ? "setting-value connected-setting" : "setting-value pending-setting"}>{aiStatus === "connected" ? "Connected" : aiStatus === "checking" ? "Checking" : aiStatus === "unavailable" ? "Unavailable" : "Not configured"}</span></div><div className="settings-card"><div><strong>Publishing</strong><p>Hosting and custom domain connections will be configured here.</p></div><span className="setting-value pending-setting">Coming later</span></div></section>
         )}
 
         <footer className="app-footer"><span>NYX STUDIO <i>·</i> BUILD BEYOND THE PROMPT</span><span>Independent by design.</span></footer>
