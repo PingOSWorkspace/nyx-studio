@@ -6,7 +6,7 @@ An independent website creation studio powered by the NYX intelligence system.
 
 - React + TypeScript + Vite
 - Vercel serverless functions for server-side AI requests
-- OpenAI Responses API with Structured Outputs for the first NYX planning capability
+- Groq Responses API with Structured Outputs for NYX planning, website generation and iteration
 
 ## Local setup
 
@@ -23,8 +23,8 @@ Import this repository into Vercel and keep the project root at the repository r
 
 Add these environment variables in the Vercel project settings:
 
-- `OPENAI_API_KEY` — required; stored only on the server.
-- `OPENAI_MODEL` — optional; defaults to `gpt-6.3-astra`. Set this to a model enabled for your API project.
+- `GROQ_API_KEY` — required; stored only on the server. Create it in the Groq Console.
+- `GROQ_MODEL` — optional; defaults to `openai/gpt-oss-120b`. Set this to a model supported by Groq's Responses API.
 
 Redeploy after changing environment variables.
 
