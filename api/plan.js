@@ -1,5 +1,5 @@
 function getModel() {
-  return process.env.OPENAI_MODEL || "gpt-6.3-astra";
+  return process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 }
 const MAX_BRIEF_LENGTH = 5000;
 const WINDOW_MS = 60_000;
@@ -98,9 +98,9 @@ export default async function handler(req, res) {
     return send(res, 429, { error: "Too many planning requests. Please wait a minute and try again." });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  if (!process.env.GROQ_API_KEY) {
     return send(res, 503, {
-      error: "NYX planning is not configured yet. Add OPENAI_API_KEY to the server environment."
+      error: "NYX planning is not configured yet. Add GROQ_API_KEY to the server environment."
     });
   }
 
@@ -114,10 +114,10 @@ export default async function handler(req, res) {
 
   try {
     const model = getModel();
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
+    const upstream = await fetch("https://api.groq.com/openai/v1/responses", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
         "Content-Type": "application/json"
       },
       signal: AbortSignal.timeout(50_000),
